@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Dark background -->
+  <rect width="256" height="256" fill="#0f0f0f"/>
+  
+  <!-- Bookmark shape -->
+  <g transform="translate(128, 128)">
+    <!-- Main bookmark rectangle -->
+    <rect x="-40" y="-60" width="80" height="110" fill="none" stroke="#d4a853" stroke-width="4" rx="4"/>
+    
+    <!-- Bookmark ribbon/tab at top -->
+    <path d="M -40 -60 L -50 -40 L -40 -45 M 40 -60 L 50 -40 L 40 -45" stroke="#d4a853" stroke-width="4" fill="none" stroke-linecap="round"/>
+    
+    <!-- Accent line -->
+    <line x1="-35" y1="-30" x2="35" y2="-30" stroke="#d4a853" stroke-width="3"/>
+  </g>
+</svg>

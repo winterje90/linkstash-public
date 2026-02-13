@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      width: 360px;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #e8e4de;
+    }
+    .header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #2a2924;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header h1 {
+      font-size: 16px;
+      font-weight: 600;
+      font-family: Georgia, serif;
+    }
+    .header h1 span {
+      color: #d4a853;
+    }
+    .content {
+      padding: 16px 20px;
+    }
+    .preview {
+      background: #1a1917;
+      border: 1px solid #2a2924;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .preview .author {
+      font-size: 12px;
+      font-family: monospace;
+      color: #d4a853;
+      margin-bottom: 4px;
+    }
+    .preview .text {
+      font-size: 12px;
+      color: #8a8578;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #5c584f;
+      margin-bottom: 6px;
+      font-family: monospace;
+    }
+    .field textarea {
+      width: 100%;
+      background: #1a1917;
+      border: 1px solid #2a2924;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #e8e4de;
+      resize: none;
+      font-family: inherit;
+      outline: none;
+    }
+    .field textarea:focus {
+      border-color: rgba(212, 168, 83, 0.5);
+    }
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: monospace;
+    }
+    .btn-primary {
+      background: #d4a853;
+      color: #0f0f0f;
+    }
+    .btn-primary:hover {
+      background: #b8923f;
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      text-align: center;
+      font-family: monospace;
+    }
+    .status.success {
+      background: rgba(92, 154, 107, 0.15);
+      color: #5c9a6b;
+      border: 1px solid rgba(92, 154, 107, 0.3);
+    }
+    .status.error {
+      background: rgba(196, 87, 75, 0.15);
+      color: #c4574b;
+      border: 1px solid rgba(196, 87, 75, 0.3);
+    }
+    .empty {
+      text-align: center;
+      padding: 24px 20px;
+      color: #5c584f;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .empty p {
+      margin-bottom: 4px;
+    }
+    .empty .hint {
+      font-size: 11px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Link<span>Stash</span></h1>
+  </div>
+  <div id="content" class="content">
+    <div class="empty" id="empty-state">
+      <p>No post captured yet.</p>
+      <p class="hint">Right-click on a LinkedIn post and select "Save to LinkStash"</p>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

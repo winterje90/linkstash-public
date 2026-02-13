@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>LinkStash Settings</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #e8e4de;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      padding: 32px;
+    }
+    h1 {
+      font-size: 24px;
+      font-family: Georgia, serif;
+      margin-bottom: 4px;
+    }
+    h1 span {
+      color: #d4a853;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: #5c584f;
+      font-family: monospace;
+      margin-bottom: 32px;
+    }
+    .field {
+      margin-bottom: 20px;
+    }
+    .field label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #5c584f;
+      margin-bottom: 8px;
+      font-family: monospace;
+    }
+    .field input {
+      width: 100%;
+      background: #1a1917;
+      border: 1px solid #2a2924;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #e8e4de;
+      font-family: monospace;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus {
+      border-color: rgba(212, 168, 83, 0.5);
+    }
+    .field .hint {
+      font-size: 11px;
+      color: #5c584f;
+      margin-top: 6px;
+      font-family: monospace;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: monospace;
+      background: #d4a853;
+      color: #0f0f0f;
+    }
+    .btn:hover {
+      background: #b8923f;
+    }
+    .status {
+      display: inline-block;
+      margin-left: 12px;
+      font-size: 12px;
+      font-family: monospace;
+      color: #5c9a6b;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .status.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Link<span>Stash</span></h1>
+    <p class="subtitle">Extension Settings</p>
+
+    <div class="field">
+      <label>API URL</label>
+      <input type="url" id="api-url" placeholder="https://your-app.vercel.app">
+      <div class="hint">Your deployed LinkStash web app URL (or http://localhost:3000 for local dev)</div>
+    </div>
+
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="api-key" placeholder="Your shared secret">
+      <div class="hint">Must match the LINKSTASH_API_KEY in your .env.local</div>
+    </div>
+
+    <button class="btn" id="save-btn">Save Settings</button>
+    <span class="status" id="status">Saved!</span>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
