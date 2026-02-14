@@ -1,3 +1,10 @@
+// Track the last right-clicked element for accurate post detection
+let lastRightClickedElement = null;
+
+document.addEventListener("contextmenu", (e) => {
+  lastRightClickedElement = e.target;
+});
+
 // Listen for messages from background script
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "EXTRACT_POST") {
@@ -11,35 +18,76 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-function extractPostData() {
-  // Try to find the focused/right-clicked post element
-  // LinkedIn uses various container classes for posts
-  const postSelectors = [
-    ".feed-shared-update-v2",
-    "[data-urn*='activity']",
-    ".occludable-update",
-    ".feed-shared-update",
-  ];
+// Find the post container by walking up from an element until we find
+// an ancestor that contains both feed-commentary and feed-actor-image
+function findPostContainer(startEl) {
+  let el = startEl;
+  while (el && el !== document.body) {
+    if (
+      el.querySelector &&
+      el.querySelector('[data-view-name="feed-commentary"]') &&
+      el.querySelector('[data-view-name="feed-actor-image"]')
+    ) {
+      return el;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
 
+// Legacy selectors for older LinkedIn DOM versions
+const legacyPostSelectors = [
+  ".feed-shared-update-v2",
+  "[data-urn*='activity']",
+  ".occludable-update",
+  ".feed-shared-update",
+  "[data-id*='urn:li:activity']",
+];
+
+function findPostLegacy(startEl) {
+  for (const selector of legacyPostSelectors) {
+    const closest = startEl.closest(selector);
+    if (closest) return closest;
+  }
+  return null;
+}
+
+function extractPostData() {
   let postElement = null;
 
-  // Try to find the post closest to the right-click target
-  // We use the last hovered element as a heuristic
-  const hoveredElements = document.querySelectorAll(":hover");
-  for (const el of hoveredElements) {
-    for (const selector of postSelectors) {
-      const closest = el.closest(selector);
-      if (closest) {
-        postElement = closest;
-        break;
-      }
+  // First priority: use the actual right-clicked element
+  if (lastRightClickedElement) {
+    postElement = findPostContainer(lastRightClickedElement);
+    if (!postElement) {
+      postElement = findPostLegacy(lastRightClickedElement);
     }
-    if (postElement) break;
   }
 
-  // Fallback: find the first visible post in the feed
+  // Second priority: check :hover elements
   if (!postElement) {
-    for (const selector of postSelectors) {
+    const hoveredElements = document.querySelectorAll(":hover");
+    for (const el of hoveredElements) {
+      postElement = findPostContainer(el);
+      if (!postElement) postElement = findPostLegacy(el);
+      if (postElement) break;
+    }
+  }
+
+  // Fallback: find the first visible post by looking for visible commentary elements
+  if (!postElement) {
+    const commentaries = document.querySelectorAll('[data-view-name="feed-commentary"]');
+    for (const commentary of commentaries) {
+      const rect = commentary.getBoundingClientRect();
+      if (rect.top >= 0 && rect.top < window.innerHeight) {
+        postElement = findPostContainer(commentary);
+        if (postElement) break;
+      }
+    }
+  }
+
+  // Legacy fallback for older DOM
+  if (!postElement) {
+    for (const selector of legacyPostSelectors) {
       const posts = document.querySelectorAll(selector);
       for (const post of posts) {
         const rect = post.getBoundingClientRect();
@@ -56,36 +104,54 @@ function extractPostData() {
     throw new Error("Could not find a LinkedIn post. Try right-clicking directly on a post.");
   }
 
-  // Extract author name
-  const authorName = extractAuthorName(postElement);
-
-  // Extract post text
-  const postText = extractPostText(postElement);
-
-  // Extract links
-  const links = extractLinks(postElement);
-
-  // Extract post URL
-  const linkedinUrl = extractPostUrl(postElement);
-
   return {
-    linkedin_url: linkedinUrl,
-    author_name: authorName,
-    post_text: postText,
-    links: links,
+    linkedin_url: extractPostUrl(postElement),
+    author_name: extractAuthorName(postElement),
+    post_text: extractPostText(postElement),
+    links: extractLinks(postElement),
   };
 }
 
 function extractAuthorName(postElement) {
-  const selectors = [
+  // New DOM: find the actor image link, then its sibling link contains author info
+  const actorImage = postElement.querySelector('[data-view-name="feed-actor-image"]');
+  if (actorImage) {
+    // The next sibling <a> after the actor image link contains the author details
+    const actorInfo = actorImage.nextElementSibling;
+    if (actorInfo?.tagName === "A") {
+      const firstP = actorInfo.querySelector("p");
+      if (firstP) {
+        // Get direct text, excluding nested connection degree spans
+        let name = "";
+        for (const node of firstP.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            name += node.textContent;
+          } else if (node.tagName === "SPAN" && !node.textContent.includes("1st") && !node.textContent.includes("2nd") && !node.textContent.includes("3rd")) {
+            // Skip connection degree indicators but keep other spans
+          }
+        }
+        name = name.trim();
+        if (name) return name;
+
+        // Fallback: just use full text and clean up
+        const fullText = firstP.textContent.trim();
+        const cleaned = fullText.replace(/\s*[·•]\s*(1st|2nd|3rd|Follower).*$/i, "").trim();
+        if (cleaned) return cleaned;
+      }
+    }
+  }
+
+  // Legacy selectors
+  const legacySelectors = [
     ".feed-shared-actor__name .visually-hidden",
     ".feed-shared-actor__name",
     ".update-components-actor__name .visually-hidden",
     ".update-components-actor__name",
     'span[dir="ltr"] > span[aria-hidden="true"]',
+    ".update-components-actor__title .visually-hidden",
+    ".update-components-actor__title",
   ];
-
-  for (const selector of selectors) {
+  for (const selector of legacySelectors) {
     const el = postElement.querySelector(selector);
     if (el?.textContent?.trim()) {
       return el.textContent.trim();
@@ -95,28 +161,44 @@ function extractAuthorName(postElement) {
   return "Unknown Author";
 }
 
+// Convert an element's innerHTML to text, preserving <br> as newlines
+function getTextWithBreaks(el) {
+  const clone = el.cloneNode(true);
+  // Replace <br> with newline markers before extracting text
+  for (const br of clone.querySelectorAll("br")) {
+    br.replaceWith("\n");
+  }
+  return clone.textContent.trim();
+}
+
 function extractPostText(postElement) {
-  const selectors = [
+  // New DOM: use data-view-name="feed-commentary" or data-testid="expandable-text-box"
+  const commentary = postElement.querySelector('[data-view-name="feed-commentary"]');
+  if (commentary) {
+    const text = getTextWithBreaks(commentary);
+    if (text) return text;
+  }
+
+  const expandable = postElement.querySelector('[data-testid="expandable-text-box"]');
+  if (expandable) {
+    const text = getTextWithBreaks(expandable);
+    if (text) return text;
+  }
+
+  // Legacy selectors
+  const legacySelectors = [
     ".feed-shared-update-v2__description .break-words",
     ".feed-shared-text",
     ".update-components-text",
-    '[data-test-id="main-feed-activity-content__commentary"]',
     ".feed-shared-update-v2__commentary .break-words",
+    ".feed-shared-inline-show-more-text",
+    ".update-components-text__text-view",
   ];
-
-  for (const selector of selectors) {
+  for (const selector of legacySelectors) {
     const el = postElement.querySelector(selector);
-    if (el?.textContent?.trim()) {
-      return el.textContent.trim();
-    }
-  }
-
-  // Broader fallback: look for any substantial text block
-  const textBlocks = postElement.querySelectorAll(".break-words, .white-space-pre-wrap");
-  for (const block of textBlocks) {
-    const text = block.textContent?.trim();
-    if (text && text.length > 50) {
-      return text;
+    if (el) {
+      const text = getTextWithBreaks(el);
+      if (text) return text;
     }
   }
 
@@ -129,11 +211,11 @@ function extractLinks(postElement) {
 
   for (const anchor of anchors) {
     const href = anchor.href;
-    // Skip LinkedIn internal navigation links
     if (
       href &&
       !href.includes("linkedin.com/feed") &&
       !href.includes("linkedin.com/in/") &&
+      !href.includes("linkedin.com/company/") &&
       !href.includes("#") &&
       !href.startsWith("javascript:")
     ) {
@@ -141,25 +223,24 @@ function extractLinks(postElement) {
     }
   }
 
-  return [...new Set(links)]; // Deduplicate
+  return [...new Set(links)];
 }
 
 function extractPostUrl(postElement) {
-  // Try to find the post's permalink
-  const selectors = [
+  // Try direct link selectors first
+  const linkSelectors = [
     'a[href*="/feed/update/"]',
     'a[href*="activity-"]',
-    ".feed-shared-actor__sub-description a",
+    'a[href*="ugcPost"]',
   ];
-
-  for (const selector of selectors) {
+  for (const selector of linkSelectors) {
     const el = postElement.querySelector(selector);
     if (el?.href) {
-      return el.href.split("?")[0]; // Remove query params
+      return el.href.split("?")[0];
     }
   }
 
-  // Fallback: try data attributes
+  // Legacy data attributes
   const urn =
     postElement.getAttribute("data-urn") ||
     postElement.getAttribute("data-id");
@@ -167,6 +248,25 @@ function extractPostUrl(postElement) {
     return `https://www.linkedin.com/feed/update/${urn}`;
   }
 
-  // Last resort: use current page URL
+  // Try to extract activity URN from tracking data
+  const tracked = postElement.querySelectorAll("[data-view-tracking-scope]");
+  for (const el of tracked) {
+    try {
+      const scope = JSON.parse(el.getAttribute("data-view-tracking-scope"));
+      for (const item of scope) {
+        const data = item?.breadcrumb?.content?.data;
+        if (data && Array.isArray(data)) {
+          const str = String.fromCharCode(...data);
+          const match = str.match(/urn:li:activity:(\d+)/);
+          if (match) {
+            return `https://www.linkedin.com/feed/update/${match[0]}`;
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore parse errors
+    }
+  }
+
   return window.location.href;
 }

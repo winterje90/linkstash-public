@@ -1,21 +1,33 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const contentEl = document.getElementById("content");
 
-  // Clear badge
-  chrome.runtime.sendMessage({ type: "CLEAR_BADGE" });
-
-  // Check for pending post data
-  const { pendingPost, pendingTimestamp } = await chrome.storage.local.get([
+  // Check for pending post data and errors
+  const { pendingPost, pendingError, pendingTimestamp } = await chrome.storage.local.get([
     "pendingPost",
+    "pendingError",
     "pendingTimestamp",
   ]);
 
   // Only show if data is recent (within 5 minutes)
   const isRecent = pendingTimestamp && Date.now() - pendingTimestamp < 5 * 60 * 1000;
 
+  // Show error state if extraction failed
+  if (pendingError && isRecent) {
+    document.getElementById("empty-state").style.display = "none";
+    document.getElementById("error-state").style.display = "block";
+    document.getElementById("error-message").textContent = pendingError;
+    // Clear error and badge after displaying
+    await chrome.storage.local.remove(["pendingError"]);
+    chrome.runtime.sendMessage({ type: "CLEAR_BADGE" });
+    return;
+  }
+
   if (!pendingPost || !isRecent) {
     return; // Show empty state (already in HTML)
   }
+
+  // Clear badge only when we have a valid post to display
+  chrome.runtime.sendMessage({ type: "CLEAR_BADGE" });
 
   // Hide empty state and show the save form
   document.getElementById("empty-state").style.display = "none";

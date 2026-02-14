@@ -3,7 +3,7 @@
   "name": "LinkStash — Save LinkedIn Posts",
   "version": "1.0.0",
   "description": "Right-click to save LinkedIn posts to your personal archive",
-  "permissions": ["contextMenus", "storage", "activeTab"],
+  "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
   "host_permissions": ["https://www.linkedin.com/*", "http://localhost/*", "https://*.vercel.app/*"],
   "background": {
     "service_worker": "background.js"
