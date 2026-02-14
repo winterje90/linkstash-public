@@ -141,23 +141,25 @@ function extractProfileData() {
     if (expSection) {
       const section = expSection.closest("section");
       if (section) {
-        // Each experience item is typically in a list item
-        const items = section.querySelectorAll("li.artdeco-list__item");
+        // Each experience entry is an li.artdeco-list__item inside the section's ul
+        const items = section.querySelectorAll("ul > li.artdeco-list__item");
 
         for (const item of items) {
           // Check if this is a grouped entry (multiple roles at same company)
-          const subItems = item.querySelectorAll("li.pvs-list__item--with-top-padding");
+          // Grouped entries have nested li.artdeco-list__item inside them
+          const nestedItems = item.querySelectorAll("li.artdeco-list__item");
 
-          if (subItems.length > 0) {
-            // Grouped: company name is at the top level
-            const companyEl = item.querySelector(".hoverable-link-text span[aria-hidden='true']") ||
-              item.querySelector("span.t-bold span[aria-hidden='true']");
+          if (nestedItems.length > 0) {
+            // Grouped: company name is in the top-level hoverable-link-text
+            const companyEl = item.querySelector(":scope > div .hoverable-link-text.t-bold span[aria-hidden='true']");
             const companyName = companyEl ? companyEl.textContent.trim() : "";
 
-            for (const sub of subItems) {
-              const spans = sub.querySelectorAll("span[aria-hidden='true']");
-              const roleTitle = spans[0] ? spans[0].textContent.trim() : "";
-              const dateRange = spans[1] ? spans[1].textContent.trim() : "";
+            for (const sub of nestedItems) {
+              const roleEl = sub.querySelector(".hoverable-link-text.t-bold span[aria-hidden='true']");
+              const roleTitle = roleEl ? roleEl.textContent.trim() : "";
+              const dateEl = sub.querySelector(".pvs-entity__caption-wrapper[aria-hidden='true']") ||
+                sub.querySelector("span.t-14.t-normal.t-black--light span[aria-hidden='true']");
+              const dateRange = dateEl ? dateEl.textContent.trim() : "";
 
               if (roleTitle) {
                 workHistory.push({
@@ -175,16 +177,27 @@ function extractProfileData() {
             }
           } else {
             // Single role entry
-            const spans = item.querySelectorAll("span[aria-hidden='true']");
-            let roleTitle = "";
-            let companyName = "";
-            let dateRange = "";
+            // Role title: inside .hoverable-link-text.t-bold span[aria-hidden='true']
+            const roleEl = item.querySelector(".hoverable-link-text.t-bold span[aria-hidden='true']");
+            const roleTitle = roleEl ? roleEl.textContent.trim() : "";
 
-            if (spans.length >= 2) {
-              roleTitle = spans[0] ? spans[0].textContent.trim() : "";
-              companyName = spans[1] ? spans[1].textContent.trim().replace(/^·\s*/, "") : "";
-              dateRange = spans[2] ? spans[2].textContent.trim() : "";
+            // Company name: in span.t-14.t-normal (not .t-black--light) > span[aria-hidden='true']
+            // This is the first span.t-14.t-normal that is NOT inside the company logo link
+            let companyName = "";
+            const companySpans = item.querySelectorAll("span.t-14.t-normal:not(.t-black--light) > span[aria-hidden='true']");
+            for (const s of companySpans) {
+              const text = s.textContent.trim();
+              // Skip if it matches the role title (the role appears in bold, company doesn't)
+              if (text && text !== roleTitle) {
+                companyName = text;
+                break;
+              }
             }
+
+            // Date range: in .pvs-entity__caption-wrapper or first .t-black--light span
+            const dateEl = item.querySelector(".pvs-entity__caption-wrapper[aria-hidden='true']") ||
+              item.querySelector("span.t-14.t-normal.t-black--light span[aria-hidden='true']");
+            const dateRange = dateEl ? dateEl.textContent.trim() : "";
 
             if (roleTitle) {
               workHistory.push({
