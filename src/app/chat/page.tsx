@@ -28,6 +28,7 @@ export default function ChatPage() {
           role: "assistant",
           content: data.response,
           references: data.references,
+          contactReferences: data.contactReferences,
         };
         setMessages((prev) => [...prev, assistantMessage]);
       } else {
@@ -63,7 +64,7 @@ export default function ChatPage() {
           Chat
         </h1>
         <p className="text-xs text-muted-dim mt-1" style={{ fontFamily: "var(--font-mono)" }}>
-          Ask questions about your saved LinkedIn posts
+          Ask questions about your saved posts and contacts
         </p>
       </div>
 
@@ -83,14 +84,14 @@ export default function ChatPage() {
               Chat with your collection
             </p>
             <p className="text-sm text-muted max-w-sm">
-              Ask anything about the LinkedIn posts you&apos;ve saved. I&apos;ll search through your collection
+              Ask anything about the LinkedIn posts and contacts you&apos;ve saved. I&apos;ll search through your collection
               and give you insights based on what you&apos;ve curated.
             </p>
             <div className="flex flex-wrap gap-2 mt-6 max-w-md justify-center">
               {[
                 "What are the top leadership tips?",
                 "Summarize posts about AI",
-                "What career advice have I saved?",
+                "Who do I know in engineering?",
               ].map((suggestion) => (
                 <button
                   key={suggestion}

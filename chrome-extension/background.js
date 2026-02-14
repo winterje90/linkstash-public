@@ -1,4 +1,4 @@
-// Register context menu on install
+// Register context menus on install
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "save-to-linkstash",
@@ -6,12 +6,226 @@ chrome.runtime.onInstalled.addListener(() => {
     contexts: ["all"],
     documentUrlPatterns: ["https://www.linkedin.com/*"],
   });
+
+  chrome.contextMenus.create({
+    id: "save-person-to-linkstash",
+    title: "Save Person to LinkStash",
+    contexts: ["all"],
+    documentUrlPatterns: ["https://www.linkedin.com/in/*"],
+  });
 });
 
 // Handle context menu click
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId !== "save-to-linkstash" || !tab?.id) return;
+  if (!tab?.id) return;
 
+  if (info.menuItemId === "save-person-to-linkstash") {
+    await handleSavePerson(tab);
+  } else if (info.menuItemId === "save-to-linkstash") {
+    await handleSavePost(info, tab);
+  }
+});
+
+// ── Save Person Flow ──
+
+async function handleSavePerson(tab) {
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: extractProfileData,
+    });
+
+    const response = result.result;
+
+    if (response?.success) {
+      await chrome.storage.local.set({
+        pendingContact: response.data,
+        pendingTimestamp: Date.now(),
+      });
+      await chrome.storage.local.remove(["pendingPost", "pendingError"]);
+      chrome.action.setBadgeText({ text: "1" });
+      chrome.action.setBadgeBackgroundColor({ color: "#d4a853" });
+    } else {
+      const errorMsg = response?.error || "Failed to extract profile data";
+      console.error("Profile extraction failed:", errorMsg);
+      await storeError(errorMsg);
+    }
+  } catch (err) {
+    console.error("Profile extraction injection failed:", err);
+    await storeError(`Injection failed: ${err.message}`);
+  }
+}
+
+function extractProfileData() {
+  try {
+    const url = window.location.href.split("?")[0]; // Clean profile URL
+
+    // Name - from the main profile heading
+    let name = "";
+    const nameEl =
+      document.querySelector("h1.text-heading-xlarge") ||
+      document.querySelector('[data-testid="profile-name"]') ||
+      document.querySelector(".pv-top-card h1") ||
+      document.querySelector("h1");
+    if (nameEl) {
+      name = nameEl.textContent.trim();
+    }
+
+    if (!name) {
+      return { success: false, error: "Could not find person's name. Make sure you're on a LinkedIn profile page." };
+    }
+
+    // Headline
+    let headline = "";
+    const headlineEl =
+      document.querySelector(".text-body-medium.break-words") ||
+      document.querySelector('[data-testid="profile-headline"]') ||
+      document.querySelector(".pv-top-card .text-body-medium");
+    if (headlineEl) {
+      headline = headlineEl.textContent.trim();
+    }
+
+    // Profile photo
+    let profilePhotoUrl = "";
+    const photoEl =
+      document.querySelector(".pv-top-card-profile-picture__image--show") ||
+      document.querySelector('img.pv-top-card-profile-picture__image') ||
+      document.querySelector('.pv-top-card__photo img') ||
+      document.querySelector('[data-testid="profile-photo"] img');
+    if (photoEl) {
+      profilePhotoUrl = photoEl.src || "";
+    }
+
+    // Location
+    let location = "";
+    const locationEl =
+      document.querySelector(".text-body-small.inline.t-black--light.break-words") ||
+      document.querySelector('[data-testid="profile-location"]') ||
+      document.querySelector(".pv-top-card--list-bullet .text-body-small");
+    if (locationEl) {
+      location = locationEl.textContent.trim();
+    }
+
+    // About section
+    let about = "";
+    const aboutSection =
+      document.querySelector("#about ~ .display-flex .pv-shared-text-with-see-more span.visually-hidden") ||
+      document.querySelector('[data-testid="about-section"] span') ||
+      document.querySelector("#about + div + div .inline-show-more-text span[aria-hidden='true']");
+    if (aboutSection) {
+      about = aboutSection.textContent.trim();
+    }
+    // Fallback: try the about section container
+    if (!about) {
+      const aboutContainer = document.getElementById("about");
+      if (aboutContainer) {
+        const parent = aboutContainer.closest("section");
+        if (parent) {
+          const textSpan = parent.querySelector("span.visually-hidden") ||
+            parent.querySelector("span[aria-hidden='true']") ||
+            parent.querySelector(".inline-show-more-text span");
+          if (textSpan) {
+            about = textSpan.textContent.trim();
+          }
+        }
+      }
+    }
+
+    // Experience / Work History
+    const workHistory = [];
+    let currentCompany = "";
+    let currentRole = "";
+
+    // Find experience section
+    const expSection = document.getElementById("experience");
+    if (expSection) {
+      const section = expSection.closest("section");
+      if (section) {
+        // Each experience item is typically in a list item
+        const items = section.querySelectorAll("li.artdeco-list__item");
+
+        for (const item of items) {
+          // Check if this is a grouped entry (multiple roles at same company)
+          const subItems = item.querySelectorAll("li.pvs-list__item--with-top-padding");
+
+          if (subItems.length > 0) {
+            // Grouped: company name is at the top level
+            const companyEl = item.querySelector(".hoverable-link-text span[aria-hidden='true']") ||
+              item.querySelector("span.t-bold span[aria-hidden='true']");
+            const companyName = companyEl ? companyEl.textContent.trim() : "";
+
+            for (const sub of subItems) {
+              const spans = sub.querySelectorAll("span[aria-hidden='true']");
+              const roleTitle = spans[0] ? spans[0].textContent.trim() : "";
+              const dateRange = spans[1] ? spans[1].textContent.trim() : "";
+
+              if (roleTitle) {
+                workHistory.push({
+                  company_name: companyName,
+                  role_title: roleTitle,
+                  date_range: dateRange,
+                  order: workHistory.length,
+                });
+
+                if (workHistory.length === 1) {
+                  currentCompany = companyName;
+                  currentRole = roleTitle;
+                }
+              }
+            }
+          } else {
+            // Single role entry
+            const spans = item.querySelectorAll("span[aria-hidden='true']");
+            let roleTitle = "";
+            let companyName = "";
+            let dateRange = "";
+
+            if (spans.length >= 2) {
+              roleTitle = spans[0] ? spans[0].textContent.trim() : "";
+              companyName = spans[1] ? spans[1].textContent.trim().replace(/^·\s*/, "") : "";
+              dateRange = spans[2] ? spans[2].textContent.trim() : "";
+            }
+
+            if (roleTitle) {
+              workHistory.push({
+                company_name: companyName,
+                role_title: roleTitle,
+                date_range: dateRange,
+                order: workHistory.length,
+              });
+
+              if (workHistory.length === 1) {
+                currentCompany = companyName;
+                currentRole = roleTitle;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      success: true,
+      data: {
+        linkedin_url: url,
+        name,
+        headline,
+        profile_photo_url: profilePhotoUrl,
+        company: currentCompany,
+        role: currentRole,
+        location,
+        about,
+        work_history: workHistory,
+      },
+    };
+  } catch (err) {
+    return { success: false, error: `Extraction error: ${err.message}` };
+  }
+}
+
+// ── Save Post Flow (existing) ──
+
+async function handleSavePost(info, tab) {
   let response = null;
   let contentScriptReachable = false;
 
@@ -21,18 +235,15 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     });
     contentScriptReachable = true;
   } catch (err) {
-    // "Could not establish connection" = no content script listening
     console.warn("Content script not reachable, will use inline fallback:", err.message);
   }
 
-  // Fallback: run extraction inline (avoids duplicate content.js listeners)
+  // Fallback: run extraction inline
   if (!contentScriptReachable) {
     try {
       const [result] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         func: () => {
-          // Find a visible post by locating visible feed-commentary elements
-          // then walking up to find the container with both commentary and actor
           let postElement = null;
 
           const commentaries = document.querySelectorAll('[data-view-name="feed-commentary"]');
@@ -55,7 +266,6 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             return { success: false, error: "Could not find a LinkedIn post. Try right-clicking directly on a post." };
           }
 
-          // Extract author from actor info link (sibling of actor image link)
           let authorName = "Unknown Author";
           const actorImage = postElement.querySelector('[data-view-name="feed-actor-image"]');
           if (actorImage) {
@@ -69,7 +279,6 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             }
           }
 
-          // Extract text, preserving <br> as newlines
           function getTextWithBreaks(el) {
             const clone = el.cloneNode(true);
             for (const br of clone.querySelectorAll("br")) {
@@ -88,7 +297,6 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
             if (expandable) postText = getTextWithBreaks(expandable);
           }
 
-          // Extract post URL from tracking data or fallback
           let linkedinUrl = window.location.href;
           const tracked = postElement.querySelectorAll("[data-view-tracking-scope]");
           for (const el of tracked) {
@@ -133,8 +341,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       pendingPost: response.data,
       pendingTimestamp: Date.now(),
     });
-    // Clear any previous error
-    await chrome.storage.local.remove(["pendingError"]);
+    await chrome.storage.local.remove(["pendingContact", "pendingError"]);
     chrome.action.setBadgeText({ text: "1" });
     chrome.action.setBadgeBackgroundColor({ color: "#d4a853" });
   } else {
@@ -142,7 +349,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     console.error("Failed to extract post:", errorMsg);
     await storeError(errorMsg);
   }
-});
+}
 
 async function storeError(errorMsg) {
   await chrome.storage.local.set({
@@ -157,7 +364,12 @@ async function storeError(errorMsg) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "SAVE_POST") {
     savePost(message.data).then(sendResponse);
-    return true; // Keep channel open for async response
+    return true;
+  }
+
+  if (message.type === "SAVE_CONTACT") {
+    saveContact(message.data).then(sendResponse);
+    return true;
   }
 
   if (message.type === "CLEAR_BADGE") {
@@ -187,6 +399,41 @@ async function savePost(postData) {
         "x-api-key": apiKey || "",
       },
       body: JSON.stringify(postData),
+    });
+
+    const data = await response.json();
+
+    if (response.ok) {
+      return { success: true, data };
+    } else {
+      return { success: false, error: data.error || "Failed to save" };
+    }
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+}
+
+async function saveContact(contactData) {
+  try {
+    const { apiUrl, apiKey } = await chrome.storage.sync.get([
+      "apiUrl",
+      "apiKey",
+    ]);
+
+    if (!apiUrl) {
+      return {
+        success: false,
+        error: "API URL not configured. Go to extension options.",
+      };
+    }
+
+    const response = await fetch(`${apiUrl}/api/contacts`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey || "",
+      },
+      body: JSON.stringify(contactData),
     });
 
     const data = await response.json();

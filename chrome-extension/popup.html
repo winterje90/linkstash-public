@@ -55,6 +55,68 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+    .preview .type-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-family: monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+    .preview .type-badge.post {
+      background: rgba(212, 168, 83, 0.15);
+      color: #d4a853;
+      border: 1px solid rgba(212, 168, 83, 0.3);
+    }
+    .preview .type-badge.person {
+      background: rgba(92, 154, 107, 0.15);
+      color: #5c9a6b;
+      border: 1px solid rgba(92, 154, 107, 0.3);
+    }
+    .preview .person-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .preview .person-photo {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid #2a2924;
+    }
+    .preview .person-photo-placeholder {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #2a2924;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 600;
+      color: #d4a853;
+      border: 1px solid #3a3934;
+    }
+    .preview .person-details {
+      flex: 1;
+      min-width: 0;
+    }
+    .preview .person-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #e8e4de;
+    }
+    .preview .person-headline {
+      font-size: 11px;
+      color: #8a8578;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .field {
       margin-bottom: 12px;
     }
@@ -144,8 +206,8 @@
   </div>
   <div id="content" class="content">
     <div class="empty" id="empty-state">
-      <p>No post captured yet.</p>
-      <p class="hint">Right-click on a LinkedIn post and select "Save to LinkStash"</p>
+      <p>No post or person captured yet.</p>
+      <p class="hint">Right-click on a LinkedIn post or profile and select "Save to LinkStash"</p>
     </div>
     <div class="empty" id="error-state" style="display: none;">
       <div class="status error" id="error-message"></div>
