@@ -22,8 +22,8 @@ Before you start, you'll need:
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/winterje90/linkstash.git
-cd linkstash
+git clone https://github.com/winterje90/linkstash-public.git
+cd linkstash-public
 
 # 2. Install dependencies
 npm install
