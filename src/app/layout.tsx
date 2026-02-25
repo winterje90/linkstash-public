@@ -26,6 +26,7 @@ export default function RootLayout({
               >
                 Link<span className="text-accent">Stash</span>
               </h1>
+
               <p className="text-xs text-muted mt-1 tracking-wide uppercase" style={{ fontFamily: "var(--font-mono)" }}>
                 Your LinkedIn Archive
               </p>
